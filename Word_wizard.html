@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Wizard</title>
+    <style>
+        :root {
+            --primary: #8E44AD; /* Purple for Language */
+            --secondary: #2ECC71;
+            --accent: #F1C40F;
+            --bg: #F3E5F5;
+            --font-family: 'Verdana', 'Segoe UI', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+            border: 5px solid var(--primary);
+            position: relative;
+        }
+
+        h1 { color: var(--primary); margin-top: 0; }
+
+        /* Buttons */
+        button {
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: inherit;
+            margin: 8px;
+            transition: transform 0.1s, background-color 0.2s;
+            font-weight: bold;
+        }
+        button:active { transform: scale(0.95); }
+        
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-secondary { background-color: #ddd; color: #333; }
+        .btn-option { 
+            display: block; 
+            width: 100%; 
+            margin: 10px 0; 
+            background: #f8f9fa; 
+            border: 2px solid #ddd;
+            text-align: left;
+        }
+        .btn-option:hover { background: #e9ecef; border-color: var(--primary); }
+
+        /* Inputs and Layout */
+        .game-area { display: none; }
+        
+        .input-box {
+            font-size: 2rem;
+            text-align: center;
+            width: 80%;
+            padding: 10px;
+            border: 2px solid var(--primary);
+            border-radius: 10px;
+            margin: 15px 0;
+            display: none; /* Only for Spelling Bee */
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #eee;
+            padding: 10px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .feedback {
+            height: 40px;
+            margin: 10px 0;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+        .feedback.correct { color: var(--secondary); }
+        .feedback.wrong { color: #E74C3C; }
+
+        /* Difficulty Badge */
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 15px;
+            color: white;
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+        }
+        .lvl-easy { background-color: #3498DB; }
+        .lvl-med { background-color: #E67E22; }
+        .lvl-hard { background-color: #C0392B; }
+
+        .speaker-btn {
+            font-size: 3rem;
+            background: none;
+            cursor: pointer;
+            margin: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="home-screen">
+        <h1>📚 Word Wizard</h1>
+        <p>Choose your practice mode:</p>
+        
+        <button onclick="startGame('spelling')" class="btn-primary" style="width: 100%; padding: 20px;">
+            🐝 Spelling Bee<br>
+            <span style="font-size:0.9rem; font-weight:normal;">Listen & Type</span>
+        </button>
+        
+        <button onclick="startGame('wordsmith')" class="btn-primary" style="width: 100%; padding: 20px; background-color: #2980B9;">
+            🧠 Wordsmith<br>
+            <span style="font-size:0.9rem; font-weight:normal;">Choose the Meaning</span>
+        </button>
+    </div>
+
+    <div id="game-screen" class="game-area">
+        <div class="stats-bar">
+            <span>Score: <span id="score">0</span></span>
+            <span>Streak: <span id="streak">0</span> 🔥</span>
+        </div>
+
+        <div>
+            <span id="diff-badge" class="badge lvl-easy">Easy</span>
+        </div>
+
+        <div id="spelling-ui" style="display:none;">
+            <button onclick="speakCurrentWord()" class="speaker-btn">🔊</button>
+            <p id="spelling-hint" style="font-style: italic; color: #666; font-size: 0.9rem;"></p>
+            <input type="text" id="spell-input" class="input-box" placeholder="Type here..." autocomplete="off">
+        </div>
+
+        <div id="wordsmith-ui" style="display:none;">
+            <h2 id="target-word" style="font-size: 2.5rem; margin: 10px 0;">WORD</h2>
+            <div id="options-container"></div>
+        </div>
+
+        <div id="feedback" class="feedback"></div>
+
+        <button id="action-btn" class="btn-primary" onclick="handleAction()">Check</button>
+        <button onclick="quitGame()" class="btn-secondary" style="margin-top:20px; font-size: 0.8rem;">Quit Game</button>
+    </div>
+</div>
+
+<script>
+    // --- DATA BANK (Easy, Medium, Hard) ---
+    const wordBank = {
+        easy: [
+            { word: "apple", def: "A round red or green fruit." },
+            { word: "chair", def: "A seat with a back and four legs." },
+            { word: "happy", def: "Feeling or showing pleasure." },
+            { word: "jump", def: "Push yourself into the air." },
+            { word: "water", def: "A clear liquid we drink." },
+            { word: "sunny", def: "Bright with sunlight." },
+            { word: "bread", def: "Food made of flour and baked." },
+            { word: "tiger", def: "A large orange cat with stripes." },
+            { word: "clock", def: "A device that tells time." },
+            { word: "beach", def: "Sandy shore by the sea." }
+        ],
+        medium: [
+            { word: "journey", def: "Traveling from one place to another." },
+            { word: "ancient", def: "Belonging to the very distant past." },
+            { word: "island", def: "Land surrounded by water." },
+            { word: "muscle", def: "Body tissue used for movement." },
+            { word: "planet", def: "A large object orbiting a star." },
+            { word: "library", def: "A place where books are kept." },
+            { word: "forest", def: "A large area covered with trees." },
+            { word: "camera", def: "A device for taking photos." },
+            { word: "winter", def: "The coldest season of the year." },
+            { word: "doctor", def: "A person who treats sick people." }
+        ],
+        hard: [
+            { word: "orchestra", def: "A large group of musicians playing together." },
+            { word: "mysterious", def: "Difficult to understand or explain." },
+            { word: "atmosphere", def: "The gases surrounding the earth." },
+            { word: "volcano", def: "A mountain that erupts lava." },
+            { word: "knowledge", def: "Facts and skills acquired through learning." },
+            { word: "celebrate", def: "To do something special for an event." },
+            { word: "adventure", def: "An exciting or daring experience." },
+            { word: "dinosaur", def: "A large reptile from prehistoric times." },
+            { word: "brilliant", def: "Exceptionally clever or talented." },
+            { word: "neighbor", def: "A person living next door." }
+        ]
+    };
+
+    // --- GAME STATE ---
+    let currentMode = '';
+    let currentWordObj = {};
+    let currentLevel = 'easy';
+    let score = 0;
+    let streak = 0;
+    let wrongAttempts = 0;
+    let synth = window.speechSynthesis;
+
+    // --- AUDIO SYSTEM ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'correct') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(500, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        } else {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.3);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+    }
+
+    // --- CORE FUNCTIONS ---
+
+    function startGame(mode) {
+        currentMode = mode;
+        score = 0;
+        streak = 0;
+        currentLevel = 'easy'; // Always start easy
+        updateStats();
+
+        document.getElementById('home-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+
+        if (mode === 'spelling') {
+            document.getElementById('spelling-ui').style.display = 'block';
+            document.getElementById('wordsmith-ui').style.display = 'none';
+            document.getElementById('spell-input').style.display = 'block';
+        } else {
+            document.getElementById('spelling-ui').style.display = 'none';
+            document.getElementById('wordsmith-ui').style.display = 'block';
+            document.getElementById('spell-input').style.display = 'none';
+        }
+
+        loadQuestion();
+    }
+
+    function getPoints() {
+        if (currentLevel === 'easy') return 10;
+        if (currentLevel === 'medium') return 50;
+        return 250;
+    }
+
+    function updateDifficulty() {
+        const badge = document.getElementById('diff-badge');
+        
+        // Simple progression based on score
+        if (score > 500) currentLevel = 'hard';
+        else if (score > 150) currentLevel = 'medium';
+        else currentLevel = 'easy';
+
+        badge.className = `badge lvl-${currentLevel === 'medium' ? 'med' : currentLevel}`;
+        badge.innerText = currentLevel.toUpperCase() + ` (+${getPoints()} pts)`;
+    }
+
+    function getRandomWord() {
+        const list = wordBank[currentLevel];
+        return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function loadQuestion() {
+        updateDifficulty();
+        currentWordObj = getRandomWord();
+        wrongAttempts = 0;
+        document.getElementById('feedback').innerText = '';
+        const btn = document.getElementById('action-btn');
+
+        if (currentMode === 'spelling') {
+            document.getElementById('spell-input').value = '';
+            document.getElementById('spell-input').disabled = false;
+            document.getElementById('spell-input').focus();
+            document.getElementById('spelling-hint').innerText = `Hint: ${currentWordObj.def}`;
+            btn.innerText = "Check Spelling";
+            btn.onclick = checkSpelling;
+            btn.style.display = 'inline-block';
+            // Slight delay to ensure mode switch is done before speaking
+            setTimeout(speakCurrentWord, 500);
+        } else {
+            // Wordsmith
+            document.getElementById('target-word').innerText = currentWordObj.word.toUpperCase();
+            btn.style.display = 'none'; // No check button in wordsmith, buttons do the checking
+            generateDefinitions();
+        }
+    }
+
+    // --- SPELLING BEE LOGIC ---
+
+    function speakCurrentWord() {
+        if (synth.speaking) synth.cancel();
+        const utter = new SpeechSynthesisUtterance(currentWordObj.word);
+        utter.rate = 0.9;
+        synth.speak(utter);
+    }
+
+    function checkSpelling() {
+        const input = document.getElementById('spell-input');
+        const userText = input.value.trim().toLowerCase();
+        
+        if (userText === currentWordObj.word.toLowerCase()) {
+            handleCorrect();
+        } else {
+            handleWrongSpelling();
+        }
+    }
+
+    function handleWrongSpelling() {
+        playSound('wrong');
+        wrongAttempts++;
+        const feedback = document.getElementById('feedback');
+        
+        if (wrongAttempts >= 3) {
+            feedback.innerHTML = `Wrong. The word was <b style="color:#E74C3C">${currentWordObj.word}</b>`;
+            streak = 0;
+            document.getElementById('action-btn').innerText = "Next Word ➜";
+            document.getElementById('action-btn').onclick = loadQuestion;
+        } else {
+            feedback.className = 'feedback wrong';
+            feedback.innerText = "Incorrect, try again! 👂";
+            input = document.getElementById('spell-input').value = '';
+            input.focus();
+            speakCurrentWord(); // Say it again
+        }
+        updateStats();
+    }
+
+    // --- WORDSMITH LOGIC ---
+
+    function generateDefinitions() {
+        const container = document.getElementById('options-container');
+        container.innerHTML = '';
+
+        // Get 1 correct + 3 wrong definitions
+        let options = [currentWordObj.def];
+        
+        // Get distractors from same level
+        const list = wordBank[currentLevel];
+        while (options.length < 4) {
+            const randomItem = list[Math.floor(Math.random() * list.length)];
+            if (!options.includes(randomItem.def)) {
+                options.push(randomItem.def);
+            }
+        }
+
+        // Shuffle
+        options.sort(() => Math.random() - 0.5);
+
+        // Render Buttons
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-option';
+            btn.innerText = opt;
+            btn.onclick = () => checkDefinition(opt, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    function checkDefinition(selectedDef, btnElement) {
+        // Disable all buttons
+        const allBtns = document.querySelectorAll('.btn-option');
+        allBtns.forEach(b => b.disabled = true);
+
+        if (selectedDef === currentWordObj.def) {
+            btnElement.style.backgroundColor = '#d4edda';
+            btnElement.style.borderColor = '#28a745';
+            handleCorrect();
+        } else {
+            btnElement.style.backgroundColor = '#f8d7da';
+            btnElement.style.borderColor = '#dc3545';
+            playSound('wrong');
+            document.getElementById('feedback').className = 'feedback wrong';
+            document.getElementById('feedback').innerText = "Oops! Wrong definition.";
+            streak = 0;
+            updateStats();
+            
+            // Show Next Button
+            const nextBtn = document.getElementById('action-btn');
+            nextBtn.style.display = 'inline-block';
+            nextBtn.innerText = "Next Word ➜";
+            nextBtn.onclick = loadQuestion;
+        }
+    }
+
+    // --- SHARED LOGIC ---
+
+    function handleCorrect() {
+        playSound('correct');
+        score += getPoints();
+        streak++;
+        document.getElementById('feedback').className = 'feedback correct';
+        document.getElementById('feedback').innerText = `Correct! (+${getPoints()})`;
+        
+        updateStats();
+
+        const btn = document.getElementById('action-btn');
+        btn.style.display = 'inline-block';
+        btn.innerText = "Next ➜";
+        btn.focus();
+        btn.onclick = loadQuestion;
+    }
+
+    function updateStats() {
+        document.getElementById('score').innerText = score;
+        document.getElementById('streak').innerText = streak;
+    }
+
+    function quitGame() {
+        document.getElementById('game-screen').style.display = 'none';
+        document.getElementById('home-screen').style.display = 'block';
+    }
+
+    // Keyboard support for spelling
+    document.getElementById('spell-input').addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+            // If the button says "Next", load next, otherwise check spelling
+            const btn = document.getElementById('action-btn');
+            if (btn.innerText.includes("Next")) {
+                loadQuestion();
+            } else {
+                checkSpelling();
+            }
+        }
+    });
+
+</script>
+
+</body>
+</html>
